@@ -93,26 +93,33 @@ def evaluate(row, fundamentals):
         elif dividend is not None and dividend >= 10 and roe is not None and roe >= 8:
             strategy = "配息穩定"
     else:
-        size, volume, fee, premium, yield_rate = (
+        size, volume, fee, premium, yield_rate, listed_years = (
             get("aum_billion"), get("avg_volume_lots"), get("fee_pct"),
-            get("premium_pct"), get("distribution_yield")
+            get("premium_pct"), get("distribution_yield"), get("listed_years")
         )
-        coverage = sum(v is not None for v in (size, volume, fee, premium, yield_rate)) + int(bool(fundamentals.get("beats_0050_2y", "")))
+        beats_market = yes(fundamentals.get("beats_0050_2y"))
+        diversified = yes(fundamentals.get("holdings_diversified"))
+        coverage = sum(v is not None for v in (size, volume, fee, premium, yield_rate, listed_years)) + int(bool(fundamentals.get("beats_0050_2y", ""))) + int(bool(fundamentals.get("holdings_diversified", "")))
         for value, threshold, weight, higher, label in (
             (size, 20, 15, True, "規模"),
             (volume, 1000, 15, True, "日均量"),
             (fee, .5, 10, False, "費用率"),
             (premium, 1, 15, False, "折溢價"),
+            (listed_years, 1, 10, True, "上市年數"),
         ):
             if value is None: notes.append("缺" + label)
             elif (value >= threshold if higher else value <= threshold): points += weight
-        if yes(fundamentals.get("beats_0050_2y")): points += 15
+        if beats_market: points += 15
         else: notes.append("缺近2年相對0050績效")
+        if diversified: points += 10
+        else: notes.append("缺持股分散度／商品集中度")
         if yield_rate is None: notes.append("缺配息率")
         elif 0 < yield_rate <= 10: points += 10
         elif yield_rate > 10: notes.append("配息率超過10%，檢查平準金")
         if yield_rate is not None and yield_rate >= 4:
             strategy = "配息穩定"
+        elif beats_market:
+            strategy = "高度成長"
     signal = "資料不足" if coverage == 0 else "列入觀察" if points >= 80 else "等待買點" if points >= 60 else "暫不列入"
     if coverage == 0:
         strategy = "待分類"
@@ -186,7 +193,7 @@ def main():
         points, strategy, signal, notes, coverage = evaluate(row, fundamental_map.get(row["code"], {}))
         row.update(
             score=points, strategy=strategy, signal=signal, notes=notes,
-            fundamental_coverage=f"{coverage}/8" if row["asset_type"] == "個股" else f"{coverage}/6"
+            fundamental_coverage=f"{coverage}/8"
         )
     payload = {
         "ok": not errors and not date_mismatch, "trade_date": trade_date,
