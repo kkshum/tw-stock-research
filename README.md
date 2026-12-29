@@ -32,7 +32,7 @@ GitHub Actions 工作流程 Daily Taiwan market refresh：
 官方免費盤後行情不等於完整財報。EPS 五年趨勢、ROE、負債比、連續配息、ETF 規模、費用率、折溢價等欄位，需在 data/fundamentals.csv 填入已核實資料後，才會產生有意義的基本面評分。
 
 欄位：
-code,roe5,revenue_yoy,eps_positive_years,dividend_years,payout,debt_ratio,profit_margin_positive,eps_trend_up,aum_billion,avg_volume_lots,fee_pct,premium_pct,distribution_yield,beats_0050_2y
+code,roe5,revenue_yoy,eps_positive_years,dividend_years,payout,debt_ratio,profit_margin_positive,eps_trend_up,aum_billion,avg_volume_lots,fee_pct,premium_pct,distribution_yield,beats_0050_2y,listed_years,holdings_diversified
 
 百分比請填數字（例如 15 代表 15%）；布林欄位填 true 或 false。個股及 ETF 使用相同的 code 欄位；未填欄位會顯示缺漏，不會自動推估。
 
