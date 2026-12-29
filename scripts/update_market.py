@@ -45,7 +45,7 @@ def iso_trade_date(value):
 def is_etf(code, name):
     # 00xx-series is a preliminary ETF screen; the official product master
     # should be added for a fully authoritative ETF/ETN classification.
-    return bool(re.match(r"^00\\d{2,}", code)) and "ETN" not in name.upper() and "指數投資證券" not in name
+    return bool(re.match(r"^00\d{2,}", code)) and "ETN" not in name.upper() and "指數投資證券" not in name
 
 def load_fundamentals():
     path = DATA / "fundamentals.csv"
