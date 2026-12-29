@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fetch official TWSE/TPEx daily quotes and merge verified fundamentals."""
-import csv, json, re, urllib.request
+import csv, json, re, time, urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -14,8 +14,16 @@ URLS = {
 
 def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 TaiwanStockResearch/2.0"})
-    with urllib.request.urlopen(req, timeout=45) as response:
-        return json.loads(response.read().decode("utf-8-sig"))
+    last_error = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=45) as response:
+                return json.loads(response.read().decode("utf-8-sig"))
+        except Exception as error:
+            last_error = error
+            if attempt < 2:
+                time.sleep(5 * (attempt + 1))
+    raise last_error
 
 def num(value):
     if value in (None, "", "-", "--", "X"):
@@ -182,8 +190,12 @@ def main():
         except Exception as error:
             errors.append(f"{market}: {error}")
             sources[market] = {"ok": False, "error": str(error)}
+    if errors:
+        raise RuntimeError("至少一個市場資料來源失敗，保留上一版完整資料，不覆寫： " + "；".join(errors))
     if len(securities) < 500:
         raise RuntimeError(f"合併行情筆數異常（{len(securities)}），停止覆寫舊資料")
+    if set(market_dates) != {"TWSE", "TPEx"}:
+        raise RuntimeError("上市與上櫃行情未全部取得，保留上一版完整資料，不覆寫")
     if not market_dates:
         raise RuntimeError("兩個市場均未取得可辨識的交易日期，停止覆寫舊資料")
     trade_date = max(market_dates.values())
