@@ -149,34 +149,38 @@ def normalize_record(record, market):
 def main():
     tz = timezone(timedelta(hours=8))
     now = datetime.now(tz)
-    sources, errors, securities, dates = {}, [], [], set()
+    sources, errors, securities, market_dates = {}, [], [], {}
     for market, url in URLS.items():
         try:
             raw = fetch(url)
             if not isinstance(raw, list) or len(raw) < 100:
                 raise ValueError(f"API 回傳格式或筆數異常：{len(raw) if isinstance(raw, list) else type(raw).__name__}")
             valid_count = 0
+            local_dates = set()
             for record in raw:
                 item = normalize_record(record, market)
                 if item:
                     valid_count += 1
                     item_date = item.pop("_trade_date", None)
                     if item_date:
-                        dates.add(item_date)
+                        local_dates.add(item_date)
+                        item["trade_date"] = item_date
                     securities.append(item)
-            sources[market] = {"ok": True, "rows": valid_count, "url": url}
             if valid_count < 100:
                 raise ValueError(f"有效行情筆數過少：{valid_count}")
+            if len(local_dates) != 1:
+                raise ValueError(f"來源交易日期缺漏或不一致：{sorted(local_dates)}")
+            market_dates[market] = next(iter(local_dates))
+            sources[market] = {"ok": True, "rows": valid_count, "trade_date": market_dates[market], "url": url}
         except Exception as error:
             errors.append(f"{market}: {error}")
             sources[market] = {"ok": False, "error": str(error)}
     if len(securities) < 500:
         raise RuntimeError(f"合併行情筆數異常（{len(securities)}），停止覆寫舊資料")
-    if len(dates) > 1:
-        raise RuntimeError(f"兩市場交易日期不一致：{sorted(dates)}，停止覆寫舊資料")
-    if not dates:
-        raise RuntimeError("行情未提供可辨識的交易日期，停止覆寫舊資料")
-    trade_date = next(iter(dates))
+    if not market_dates:
+        raise RuntimeError("兩個市場均未取得可辨識的交易日期，停止覆寫舊資料")
+    trade_date = max(market_dates.values())
+    date_mismatch = len(set(market_dates.values())) > 1
     fundamental_map = load_fundamentals()
     for row in securities:
         points, strategy, signal, notes, coverage = evaluate(row, fundamental_map.get(row["code"], {}))
@@ -185,8 +189,9 @@ def main():
             fundamental_coverage=f"{coverage}/8" if row["asset_type"] == "個股" else f"{coverage}/6"
         )
     payload = {
-        "ok": not errors, "trade_date": trade_date, "generated_at": now.isoformat(),
-        "message": "；".join(errors) if errors else "TWSE/TPEx 盤後行情更新完成",
+        "ok": not errors and not date_mismatch, "trade_date": trade_date,
+        "market_trade_dates": market_dates, "generated_at": now.isoformat(),
+        "message": "；".join(errors) if errors else ("兩市場行情日期不同，請留意各來源日期：" + str(market_dates) if date_mismatch else "TWSE/TPEx 盤後行情更新完成"),
         "sources": sources, "securities": securities,
         "disclaimer": "官方行情快照；財務欄位需由 fundamentals.csv 補充，缺資料不代表公司品質差。",
     }
