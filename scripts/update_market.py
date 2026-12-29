@@ -160,8 +160,9 @@ def main():
                 item = normalize_record(record, market)
                 if item:
                     valid_count += 1
-                    if item.pop("_trade_date", None):
-                        dates.add(item.pop("_trade_date", None))
+                    item_date = item.pop("_trade_date", None)
+                    if item_date:
+                        dates.add(item_date)
                     securities.append(item)
             sources[market] = {"ok": True, "rows": valid_count, "url": url}
             if valid_count < 100:
