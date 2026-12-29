@@ -1,14 +1,8 @@
 name: Daily Taiwan market refresh
 
 on:
+  # Automatic and scheduled runs are paused; manual execution remains available.
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "data/latest.json"
-  schedule:
-    # 18:30 Asia/Taipei = 10:30 UTC; weekdays. GitHub may delay scheduled runs.
-    - cron: "30 10 * * 1-5"
 
 permissions:
   contents: write
