@@ -1,0 +1,31 @@
+name: Daily Taiwan market refresh
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "data/latest.json"
+  schedule:
+    # 18:30 Asia/Taipei = 10:30 UTC; weekdays. GitHub may delay scheduled runs.
+    - cron: "30 10 * * 1-5"
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch TWSE and TPEx official closing data
+        run: python scripts/update_market.py
+      - name: Commit latest data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/latest.json
+          git diff --cached --quiet || (git commit -m "chore: refresh daily Taiwan market data" && git push)
